@@ -19,7 +19,12 @@ module pwm_top (
     output wire       a_seen,
     output wire       b_seen,
     output wire [3:0] accepted_id,
-    output wire       batch_reject
+    output wire       batch_reject,
+    // 邻路密封外接面（追加在末尾，旧试验台按名连接不受影响）
+    input  wire       seal_mode,   // 1=密封不动；0=被串清零
+    output wire [7:0] b_stamp,     // 乙路边沿戳记（故障窗内按口径去留）
+    output wire       b_frozen,    // 本拍处于密封保持
+    output wire       b_wiped      // 本拍处于被串清零
 );
     wire [7:0] period_live;
     wire [7:0] duty_live;
@@ -65,6 +70,14 @@ module pwm_top (
     dual_channel u_dual (
         .clk(clk), .rst_n(rst_n), .a_high(pwm_p), .b_high(pwm_n),
         .a_seen(a_seen), .b_seen(b_seen)
+    );
+
+    // 邻路密封钩：甲路故障提示窗（sticky）内裁定乙路边沿戳记去留。
+    // 注意：窗口信号取 sticky 的当前电平（沿前值），与本钩同一时钟沿判决。
+    neighbor_seal u_seal (
+        .clk(clk), .rst_n(rst_n), .enable(enable),
+        .b_level(pwm_n), .a_fault_window(sticky), .seal_mode(seal_mode),
+        .b_stamp(b_stamp), .b_frozen(b_frozen), .b_wiped(b_wiped)
     );
 
     batch_pack u_batch (

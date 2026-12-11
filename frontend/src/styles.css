@@ -156,6 +156,67 @@ table { width: 100%; border-collapse: collapse; margin-top: 0.6rem; font-size: 0
 th, td { text-align: left; padding: 0.4rem 0.45rem; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-weight: 500; }
 
+/* 邻路密封口径：拨杆 + 样本卡 + 翻面台账 */
+.caliber-bar {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.7rem 0.85rem;
+  margin: 0.7rem 0 1rem;
+  background: rgba(255, 255, 255, 0.45);
+}
+.caliber-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.caliber-now { color: var(--ink); font-weight: 600; }
+.caliber-switch { display: flex; gap: 0.5rem; margin: 0.6rem 0 0.35rem; }
+.cal-btn {
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink);
+  padding: 0.4rem 0.9rem;
+  border-radius: 3px;
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+.cal-btn.active {
+  background: var(--slate);
+  color: #f2ebe2;
+  border-color: var(--slate);
+}
+.cold-rule { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.8rem;
+  margin: 0.8rem 0 1rem;
+}
+.scenario-card {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.7rem 0.85rem;
+  background: rgba(255, 255, 255, 0.5);
+}
+.scenario-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.scenario-head h4 { margin: 0; font-size: 1rem; }
+.scenario-meta, .card-meaning, .high-cols {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.pair-swap { margin: 0.4rem 0 1rem; }
+.pair-swap h3 { margin: 0 0 0.3rem; font-size: 1.05rem; }
+.block-note { margin: 0 0 0.4rem; font-size: 0.86rem; color: var(--muted); }
+
 @media (max-width: 720px) {
   .shell { grid-template-columns: 1fr; }
   .brandrail {

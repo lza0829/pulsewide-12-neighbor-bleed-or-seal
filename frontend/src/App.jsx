@@ -20,6 +20,7 @@ const NAV = [
   ["/dead", "死区空隙"],
   ["/mid", "中途改册"],
   ["/neighbor", "双路旁听"],
+  ["/seal", "邻路密封"],
   ["/batch", "合装名册"],
   ["/wave", "波形巡检"],
   ["/synth", "综合晒单"],
@@ -125,6 +126,221 @@ function Page({ title, path, method = "GET", runLabel }) {
   );
 }
 
+const SOURCE_TEXT = {
+  default: "出厂默认（密封不动）",
+  file: "本机落盘选择（冷启动保持）",
+  env: "环境变量指定",
+  request: "本次请求指定",
+};
+
+function sourceText(src) {
+  return SOURCE_TEXT[src] || src || "未知来源";
+}
+
+function Badge({ ok, children }) {
+  return <span className={`chip ${ok ? "ok" : "bad"}`}>{children}</span>;
+}
+
+// 邻路密封拨杆：两面互斥口径，切换即落盘，冷启动后仍读同一口径。
+function SealBar({ seal, onFlip, flipping }) {
+  if (!seal) return null;
+  const current = seal.caliber;
+  return (
+    <div className="caliber-bar">
+      <div className="caliber-status">
+        <span className="caliber-now">当前口径：{seal.caliber_label}</span>
+        <span className="caliber-source">选择来源：{sourceText(seal.caliber_source)}</span>
+      </div>
+      <div className="caliber-switch" role="group" aria-label="邻路密封口径拨杆">
+        {(seal.options || []).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            className={`cal-btn ${current === opt.id ? "active" : ""}`}
+            disabled={flipping || current === opt.id}
+            title={opt.rule}
+            onClick={() => onFlip?.(opt.id)}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+      <p className="cold-rule">{seal.cold_start_rule}</p>
+    </div>
+  );
+}
+
+function FlipLedger({ flip }) {
+  if (!flip) return null;
+  return (
+    <div className="pair-swap">
+      <h3>故障落乙路高段 / 低段 · 翻面结论对调</h3>
+      <p className="block-note">{flip.rule}</p>
+      <table className="ledger-table">
+        <thead>
+          <tr>
+            <th>样本</th>
+            <th>密封不动</th>
+            <th>被串清零</th>
+            <th>对调核验</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(flip.pair || {}).map(([sid, row]) => (
+            <tr key={sid}>
+              <td>{row.name}</td>
+              <td>{row.isolate_verdict}（窗内 {row.isolate_window_stamp}）</td>
+              <td>{row.share_verdict}（窗内 {row.share_window_stamp}）</td>
+              <td>
+                <Badge ok={row.flips}>
+                  {row.flips ? "结论互换" : "未互换"}
+                </Badge>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td>双路皆净对照</td>
+            <td colSpan={2}>两口径均保持绿灯</td>
+            <td>
+              <Badge ok={flip.clean_green}>
+                {flip.clean_green ? "对照绿灯" : "对照未绿"}
+              </Badge>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SampleCards({ samples }) {
+  if (!samples?.length) return null;
+  return (
+    <div className="scenario-grid">
+      {samples.map((s) => (
+        <article className="scenario-card" key={s.id}>
+          <header className="scenario-head">
+            <h4>{s.name}</h4>
+            <Badge ok={s.clean || s.window_stamp > 0 || s.b_wiped_in_window}>
+              {s.verdict}
+            </Badge>
+          </header>
+          <p className="scenario-meta">
+            {s.role}　|　{s.config}　|　故障拍位：{s.fault_at === null ? "无" : `第 ${s.fault_at} 拍`}
+          </p>
+          <p className="high-cols">
+            乙路戳记：故障前 {s.pre_stamp}　→　窗内 {s.window_stamp}　→　末拍 {s.final_stamp}
+          </p>
+          <p className="card-meaning">
+            乙路旁听可核：{s.b_verifiable ? "是" : "否"}（{s.b_verdict}）
+          </p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+// 邻路密封页：拨杆 + 四套样本 + 翻面矩阵 + 契约核验。
+function SealPage() {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [flipping, setFlipping] = useState(false);
+
+  const run = useCallback(async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const d = await api("/api/seal", { method: "POST", body: "{}" });
+      setData(d);
+    } catch (e) {
+      setErr(String(e.message || e));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const flip = useCallback(async (caliber) => {
+    setFlipping(true);
+    setErr("");
+    try {
+      await api("/api/seal/caliber", {
+        method: "POST",
+        body: JSON.stringify({ caliber }),
+      });
+      const d = await api("/api/seal", { method: "POST", body: "{}" });
+      setData(d);
+    } catch (e) {
+      setErr(String(e.message || e));
+    } finally {
+      setFlipping(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    run();
+  }, [run]);
+
+  const seal = data?.neighbor_seal;
+  const verify = data?.seal_verify;
+  const failed = (verify?.checks || []).filter((c) => !c.ok);
+
+  return (
+    <section className="panel">
+      <div className="panel-tools">
+        <button type="button" disabled={busy || flipping} onClick={run}>
+          {busy ? "处理中…" : "跑邻路密封"}
+        </button>
+      </div>
+      {err && <p className="err">{err}</p>}
+      {data?.ok === true && <span className="chip ok">本项过关</span>}
+      {data?.ok === false && <span className="chip bad">本项未过</span>}
+      <h2>{data?.title || "邻路密封"}</h2>
+      <p className="summary">{data?.summary || (busy ? "读取中…" : "暂无数据")}</p>
+      <SealBar seal={seal} onFlip={flip} flipping={flipping || busy} />
+      {!!data?.lines?.length && (
+        <ol className="facts">
+          {data.lines
+            .filter((line) => typeof line === "string" && line.trim()
+              && !line.trim().startsWith("{") && !line.trim().startsWith("["))
+            .map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+        </ol>
+      )}
+      {seal && <SampleCards samples={seal.samples} />}
+      {seal && <FlipLedger flip={seal.flip} />}
+      {!!failed.length && (
+        <ol className="facts">
+          {failed.map((c, i) => (
+            <li key={i}>[未过] {c.name}：{c.detail}</li>
+          ))}
+        </ol>
+      )}
+      {data?.table?.headers && (
+        <table>
+          <thead>
+            <tr>
+              {data.table.headers.map((h) => (
+                <th key={h}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(data.table.rows || []).map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => (
+                  <td key={j}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 export default function App() {
   return (
     <div className="shell">
@@ -146,6 +362,7 @@ export default function App() {
             <Route path="/dead" element={<Page title="死区空隙" path="/api/dead" method="POST" runLabel="跑死区" />} />
             <Route path="/mid" element={<Page title="中途改册" path="/api/mid" method="POST" runLabel="跑改册" />} />
             <Route path="/neighbor" element={<Page title="双路旁听" path="/api/neighbor" method="POST" runLabel="跑旁听" />} />
+            <Route path="/seal" element={<SealPage />} />
             <Route path="/batch" element={<Page title="合装名册" path="/api/batch" method="POST" runLabel="跑合装" />} />
             <Route path="/wave" element={<Page title="波形巡检" path="/api/wave" method="POST" runLabel="跑波形" />} />
             <Route path="/synth" element={<Page title="综合晒单" path="/api/synth" method="POST" runLabel="跑综合" />} />

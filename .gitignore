@@ -1,0 +1,14 @@
+# 本地工具链与产物
+.toolchain/
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# 仿真 / 综合输出（可重生成）
+data/runs/*.vvp
+data/runs/*.log
+data/runs/*.json
+data/state/
+.DS_Store
+*.swp
